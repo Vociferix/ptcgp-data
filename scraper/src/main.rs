@@ -594,10 +594,10 @@ async fn run_cards(
         warn!(set, versions, "set not in sets.json — versions dropped");
     }
 
-    // An entry can also arrive with no versions at all, e.g. when RaenonX gives a
-    // negative collection number that the parser can't read as a u32. An abstract
-    // card needs at least one version, so drop these along with any entry the
-    // untracked-set filter just emptied (already reported per set above).
+    // An entry can also arrive with no versions at all, e.g. when a collection
+    // number is missing or doesn't fit an i32. An abstract card needs at least one
+    // version, so drop these along with any entry the untracked-set filter just
+    // emptied (already reported per set above).
     for card_id in &unparsed {
         warn!(card_id, "card entry has no parsable collection number — dropped");
     }
@@ -1575,6 +1575,7 @@ fn build_rarity_list(
         ("S", "Shiny", 1, "Shiny Rare"),
         ("SSR", "Shiny", 2, "Shiny Super Rare"),
         ("UR", "Crown", 1, "Crown Rare"),
+        ("AN", "Anomaly", 1, "Anomaly Rare"),
     ];
 
     let lookup: std::collections::HashMap<&str, (&str, u8, &str)> = metadata
@@ -1612,7 +1613,7 @@ fn build_rarity_list(
                 group: group.to_string(),
                 group_symbol_count: count,
                 craft_cost: craft_costs.get(code).copied(),
-                dupe_dust: dupe_dust.get(code).copied(),
+                dupe_dust: dupe_dust.get(code).copied().unwrap_or(0),
             }
         })
         .collect()
@@ -1919,9 +1920,10 @@ fn cmd_validate(lenient: bool) -> Result<()> {
             v.add(format!("{loc}: is_reprint but has no duplicates"));
         }
 
-        // Verified against the full data set: IM and UR are the only rarities with
-        // no tradable version, and every non-promo untradable version is one of them.
-        const UNTRADABLE_RARITIES: &[&str] = &["IM", "UR"];
+        // Verified against the full data set: IM, UR and AN are the only rarities
+        // with no tradable version, and every non-promo untradable version is one
+        // of them.
+        const UNTRADABLE_RARITIES: &[&str] = &["IM", "UR", "AN"];
         let expect_tradable =
             !version.is_promo && !UNTRADABLE_RARITIES.contains(&version.rarity.as_str());
         if version.is_tradable != expect_tradable {

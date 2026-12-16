@@ -135,11 +135,54 @@ pub fn parse_card_entries(raw: &Value) -> Result<Vec<CardEntry>> {
         });
     }
 
+    renumber_negative_collection_nums(&mut entries);
+
     Ok(entries)
+}
+
+/// Move negative collection numbers to the numbers Limitless gives them.
+///
+/// RaenonX numbers a few cards below zero: SP1's three Anomaly Rare Mew are -3,
+/// -2 and -1. Limitless, whose numbering the data follows, lists them after the
+/// set's highest positive number in ascending order (SP1: -3 → 028, -2 → 029,
+/// -1 → 030, matched by card art). Each set's negatives, sorted, therefore take
+/// the numbers after its highest positive one. For a contiguous run -m..=-1 after
+/// a highest number n this is `n + m + 1 + r`.
+fn renumber_negative_collection_nums(entries: &mut [CardEntry]) {
+    let mut highest: HashMap<String, i32> = HashMap::new();
+    let mut negatives: HashMap<String, Vec<i32>> = HashMap::new();
+    for (set, num) in entries.iter().flat_map(|e| &e.collection_nums) {
+        if *num < 0 {
+            negatives.entry(set.clone()).or_default().push(*num);
+        } else {
+            let max = highest.entry(set.clone()).or_default();
+            *max = (*max).max(*num);
+        }
+    }
+
+    let mut renumbered: HashMap<(String, i32), i32> = HashMap::new();
+    for (set, mut nums) in negatives {
+        nums.sort_unstable();
+        nums.dedup();
+        let base = highest.get(&set).copied().unwrap_or(0);
+        for (num, limitless) in nums.into_iter().zip(base + 1..) {
+            renumbered.insert((set.clone(), num), limitless);
+        }
+    }
+
+    for (set, num) in entries.iter_mut().flat_map(|e| &mut e.collection_nums) {
+        if let Some(&limitless) = renumbered.get(&(set.clone(), *num)) {
+            *num = limitless;
+        }
+    }
 }
 
 /// Parse the ordered pack IDs for each expansion.
 /// Returns: expansion_id → ordered list of pack IDs
+///
+/// `packsInExpansion` is the source, except where RaenonX leaves it empty. SP1
+/// (a "Special Pack" set) has an empty list even though its cards drop from
+/// `SP001_0010_00_000`, so an empty list falls back to [`referenced_packs`].
 pub fn parse_expansion_packs(raw: &Value) -> HashMap<String, Vec<String>> {
     let expansion_map = match raw.get("cardExpansionMap").and_then(Value::as_object) {
         Some(m) => m,
@@ -149,13 +192,16 @@ pub fn parse_expansion_packs(raw: &Value) -> HashMap<String, Vec<String>> {
     expansion_map
         .iter()
         .filter_map(|(key, val)| {
-            let packs: Vec<String> = val
+            let mut packs: Vec<String> = val
                 .get("packsInExpansion")
                 .and_then(Value::as_array)?
                 .iter()
                 .filter_map(Value::as_str)
                 .map(str::to_string)
                 .collect();
+            if packs.is_empty() {
+                packs = referenced_packs(raw, key, val);
+            }
             if packs.is_empty() {
                 return None;
             }
@@ -164,16 +210,62 @@ pub fn parse_expansion_packs(raw: &Value) -> HashMap<String, Vec<String>> {
         .collect()
 }
 
-/// Parse the regular pack IDs (isRegular=true), sorted.
+/// The pack IDs an expansion's own cards list in `source.pack`, restricted to
+/// packs that belong to the expansion, sorted.
+///
+/// Only a fallback: for an ordinary set this also picks up the `_01_` variant
+/// packs (e.g. `AN001_0010_01_000`) that `packsInExpansion` rightly leaves out.
+fn referenced_packs(raw: &Value, expansion_id: &str, expansion: &Value) -> Vec<String> {
+    let (Some(entry_map), Some(pack_map), Some(cards)) = (
+        raw.get("cardEntryMap").and_then(Value::as_object),
+        raw.get("cardPackMap").and_then(Value::as_object),
+        expansion.get("cardsInExpansion").and_then(Value::as_array),
+    ) else {
+        return Vec::new();
+    };
+
+    let mut packs: Vec<String> = cards
+        .iter()
+        .filter_map(Value::as_str)
+        .filter_map(|card| entry_map.get(card)?.get("source")?.get("pack")?.as_array())
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter(|pack| {
+            pack_map
+                .get(*pack)
+                .and_then(|p| p.get("expansionId"))
+                .and_then(Value::as_str)
+                == Some(expansion_id)
+        })
+        .map(str::to_string)
+        .collect();
+    packs.sort();
+    packs.dedup();
+    packs
+}
+
+/// Parse the IDs of packs that are opened like boosters, sorted: those RaenonX
+/// flags `isRegular`, plus any pack in a set's [`parse_expansion_packs`] list.
+/// The latter adds SP1's pack, which is not flagged `isRegular`.
 pub fn parse_regular_packs(raw: &Value) -> Vec<String> {
+    booster_pack_ids(raw, |_| true)
+}
+
+/// Shared filter for [`parse_regular_packs`] and [`parse_named_pack_ids`]:
+/// booster packs whose `cardPackMap` entry passes `keep`, sorted.
+fn booster_pack_ids(raw: &Value, keep: impl Fn(&Value) -> bool) -> Vec<String> {
     let pack_map = match raw.get("cardPackMap").and_then(Value::as_object) {
         Some(m) => m,
         None => return Vec::new(),
     };
+    let listed: HashSet<String> = parse_expansion_packs(raw).into_values().flatten().collect();
 
     let mut packs: Vec<String> = pack_map
         .iter()
-        .filter(|(_, v)| v.get("isRegular").and_then(Value::as_bool).unwrap_or(false))
+        .filter(|(k, v)| {
+            v.get("isRegular").and_then(Value::as_bool).unwrap_or(false) || listed.contains(*k)
+        })
+        .filter(|(_, v)| keep(v))
         .map(|(k, _)| k.clone())
         .collect();
     packs.sort();
@@ -232,26 +324,15 @@ pub fn parse_promo_pack_subtitles(raw: &Value) -> HashMap<String, String> {
         .collect()
 }
 
-/// Parse the IDs of named regular packs (AN***, BN***).
+/// Parse the IDs of named booster packs (AN***, BN***, SP***): the
+/// [`parse_regular_packs`] that are not promo packs.
 /// These are packs whose names must be fetched from the RaenonX pack page.
 pub fn parse_named_pack_ids(raw: &Value) -> Vec<String> {
-    let pack_map = match raw.get("cardPackMap").and_then(Value::as_object) {
-        Some(m) => m,
-        None => return Vec::new(),
-    };
-
-    let mut packs: Vec<String> = pack_map
-        .iter()
-        .filter(|(_, v)| v.get("isRegular").and_then(Value::as_bool).unwrap_or(false))
-        .filter(|(_, v)| {
-            !v.get("descriptionId")
-                .and_then(Value::as_str)
-                .is_some_and(|d| d.starts_with("PROMO_"))
-        })
-        .map(|(k, _)| k.clone())
-        .collect();
-    packs.sort();
-    packs
+    booster_pack_ids(raw, |v| {
+        !v.get("descriptionId")
+            .and_then(Value::as_str)
+            .is_some_and(|d| d.starts_with("PROMO_"))
+    })
 }
 
 /// Extract pack name from a RaenonX pack page HTML title.
@@ -1172,4 +1253,111 @@ fn slot_rarity_rates(by_rarity: Option<&Value>, variant: &str) -> Vec<SlotRarity
                 .unwrap_or_default()
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{json, Value};
+
+    use super::{
+        parse_expansion_packs, parse_named_pack_ids, parse_regular_packs,
+        renumber_negative_collection_nums,
+    };
+    use crate::models::CardEntry;
+
+    /// A trimmed global-master with one ordinary set (A1, with a `_01_` variant
+    /// pack its cards also reference), a promo pack, and a Special Pack set (SP1)
+    /// whose `packsInExpansion` is empty and whose pack is not `isRegular`.
+    fn global_master() -> Value {
+        json!({
+            "cardExpansionMap": {
+                "A1": {
+                    "cardsInExpansion": ["PK_A"],
+                    "packsInExpansion": ["AN001_0010_00_000"]
+                },
+                "SP1": {
+                    "cardsInExpansion": ["PK_S1", "PK_S2", "PK_SHARED"],
+                    "packsInExpansion": []
+                }
+            },
+            "cardPackMap": {
+                "AN001_0010_00_000": { "expansionId": "A1", "isRegular": true, "descriptionId": "A1_1" },
+                "AN001_0010_01_000": { "expansionId": "A1", "isRegular": false, "descriptionId": "A1_1" },
+                "AP001_0010_00_000": { "expansionId": "PROMO-A", "isRegular": true, "descriptionId": "PROMO_A_1" },
+                "SP001_0010_00_000": { "expansionId": "SP1", "isRegular": false, "descriptionId": "SP1_1" }
+            },
+            "cardEntryMap": {
+                "PK_A": { "source": { "pack": ["AN001_0010_00_000", "AN001_0010_01_000"] } },
+                "PK_S1": { "source": { "pack": ["SP001_0010_00_000"] } },
+                "PK_S2": { "source": { "pack": ["SP001_0010_00_000"] } },
+                "PK_SHARED": { "source": { "pack": ["SP001_0010_00_000", "AN001_0010_00_000"] } }
+            }
+        })
+    }
+
+    #[test]
+    fn empty_pack_list_falls_back_to_packs_the_sets_cards_reference() {
+        let packs = parse_expansion_packs(&global_master());
+        // Deduplicated, and A1's pack (referenced by a SP1 card) is not pulled in.
+        assert_eq!(packs["SP1"], ["SP001_0010_00_000"]);
+        // A listed set keeps its list; the referenced `_01_` variant stays out.
+        assert_eq!(packs["A1"], ["AN001_0010_00_000"]);
+    }
+
+    #[test]
+    fn listed_packs_count_as_regular_even_without_the_flag() {
+        let raw = global_master();
+        assert_eq!(
+            parse_regular_packs(&raw),
+            [
+                "AN001_0010_00_000",
+                "AP001_0010_00_000",
+                "SP001_0010_00_000"
+            ]
+        );
+        assert_eq!(
+            parse_named_pack_ids(&raw),
+            ["AN001_0010_00_000", "SP001_0010_00_000"]
+        );
+    }
+
+    fn entry(nums: &[(&str, i32)]) -> CardEntry {
+        CardEntry {
+            card_id: String::new(),
+            card_type: String::new(),
+            rarity: String::new(),
+            is_foil: false,
+            is_tradable: true,
+            collection_nums: nums.iter().map(|&(s, n)| (s.to_string(), n)).collect(),
+            card_ids_group: Vec::new(),
+            source_packs: Vec::new(),
+            card_source: None,
+        }
+    }
+
+    #[test]
+    fn negative_numbers_follow_the_highest_positive_in_ascending_order() {
+        // SP1 as RaenonX lists it: 1..=27, then the Anomaly Rare Mew at -2, -1, -3,
+        // plus a reprint in another set that must not move.
+        let mut entries: Vec<CardEntry> = (1..=27).map(|n| entry(&[("SP1", n)])).collect();
+        entries.push(entry(&[("SP1", -2), ("A1", 5)]));
+        entries.push(entry(&[("SP1", -1)]));
+        entries.push(entry(&[("SP1", -3)]));
+
+        renumber_negative_collection_nums(&mut entries);
+
+        let tail: Vec<&[(String, i32)]> = entries[27..]
+            .iter()
+            .map(|e| e.collection_nums.as_slice())
+            .collect();
+        assert_eq!(
+            tail,
+            [
+                &[("SP1".to_string(), 29), ("A1".to_string(), 5)][..],
+                &[("SP1".to_string(), 30)][..],
+                &[("SP1".to_string(), 28)][..],
+            ]
+        );
+        assert_eq!(entries[0].collection_nums, [("SP1".to_string(), 1)]);
+    }
 }

@@ -1,0 +1,33 @@
+{
+  "id": 2552,
+  "name": "Pidgey",
+  "card_type": "pokemon",
+  "natdex_number": 16,
+  "element": [
+    "Colorless"
+  ],
+  "stage": "Basic",
+  "hp": 50,
+  "retreat_cost": 1,
+  "weakness": "Lightning",
+  "flavor": "A common sight in forests and woods. It flaps its wings at ground level to kick up blinding sand.",
+  "is_ex": false,
+  "is_mega": false,
+  "attacks": [
+    {
+      "name": "Quick Attack",
+      "cost": [
+        "Colorless"
+      ],
+      "damage": 10,
+      "damage_suffix": "+",
+      "effect": "Flip a coin. If heads, this attack does 20 more damage."
+    }
+  ],
+  "versions": [
+    {
+      "set": "C2",
+      "number": 76
+    }
+  ]
+}

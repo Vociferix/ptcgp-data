@@ -1,0 +1,38 @@
+{
+  "id": 2489,
+  "name": "Braixen",
+  "card_type": "pokemon",
+  "natdex_number": 654,
+  "element": [
+    "Fire"
+  ],
+  "stage": "Stage 1",
+  "hp": 90,
+  "retreat_cost": 1,
+  "weakness": "Water",
+  "flavor": "It ignites the twig from its tail and waves the twig around to signal its allies. To indicate danger, it draws circles in the air with the twig’s flame.",
+  "is_ex": false,
+  "is_mega": false,
+  "attacks": [
+    {
+      "name": "Alluring Fireball",
+      "cost": [
+        "Fire",
+        "Fire"
+      ],
+      "damage": 0,
+      "effect": "Switch in 1 of your opponent’s Benched Pokémon to the Active Spot. If you do, this attack does 40 damage to the new Active Pokémon."
+    }
+  ],
+  "evolves_from": "Fennekin",
+  "versions": [
+    {
+      "set": "C2",
+      "number": 13
+    },
+    {
+      "set": "C2",
+      "number": 91
+    }
+  ]
+}

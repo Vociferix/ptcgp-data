@@ -1,0 +1,34 @@
+{
+  "id": 2470,
+  "name": "Litten",
+  "card_type": "pokemon",
+  "natdex_number": 725,
+  "element": [
+    "Fire"
+  ],
+  "stage": "Basic",
+  "hp": 60,
+  "retreat_cost": 1,
+  "weakness": "Water",
+  "flavor": "While grooming itself, it builds up fur inside its stomach. It sets the fur alight and spews fiery attacks, which change based on how it coughs.",
+  "is_ex": false,
+  "is_mega": false,
+  "attacks": [
+    {
+      "name": "Fire Fang",
+      "cost": [
+        "Fire",
+        "Fire",
+        "Colorless"
+      ],
+      "damage": 40,
+      "effect": "Your opponent’s Active Pokémon is now Burned."
+    }
+  ],
+  "versions": [
+    {
+      "set": "SP1",
+      "number": 20
+    }
+  ]
+}

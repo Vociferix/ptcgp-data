@@ -1,0 +1,35 @@
+{
+  "id": 2530,
+  "name": "Whiscash",
+  "card_type": "pokemon",
+  "natdex_number": 340,
+  "element": [
+    "Fighting"
+  ],
+  "stage": "Stage 1",
+  "hp": 120,
+  "retreat_cost": 3,
+  "weakness": "Grass",
+  "flavor": "It is extremely protective of its territory. If any foe approaches, it attacks using vicious tremors.",
+  "is_ex": false,
+  "is_mega": false,
+  "attacks": [
+    {
+      "name": "Fight Back",
+      "cost": [
+        "Fighting",
+        "Fighting"
+      ],
+      "damage": 40,
+      "damage_suffix": "+",
+      "effect": "If this Pokémon has damage on it, this attack does 60 more damage."
+    }
+  ],
+  "evolves_from": "Barboach",
+  "versions": [
+    {
+      "set": "C2",
+      "number": 54
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "id": 2528,
+  "name": "Machamp",
+  "card_type": "pokemon",
+  "natdex_number": 68,
+  "element": [
+    "Fighting"
+  ],
+  "stage": "Stage 2",
+  "hp": 150,
+  "retreat_cost": 3,
+  "weakness": "Psychic",
+  "flavor": "It quickly swings its four arms to rock its opponents with ceaseless punches and chops from all angles.",
+  "is_ex": false,
+  "is_mega": false,
+  "attacks": [
+    {
+      "name": "Goal-Saving Chop",
+      "cost": [
+        "Fighting",
+        "Fighting",
+        "Fighting",
+        "Colorless"
+      ],
+      "damage": 100,
+      "effect": "During your opponent’s next turn, they can’t get any points."
+    }
+  ],
+  "evolves_from": "Machoke",
+  "versions": [
+    {
+      "set": "C2",
+      "number": 52
+    },
+    {
+      "set": "C2",
+      "number": 95
+    }
+  ]
+}

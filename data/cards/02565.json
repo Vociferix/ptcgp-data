@@ -1,0 +1,33 @@
+{
+  "id": 2565,
+  "name": "Bellsprout",
+  "card_type": "pokemon",
+  "natdex_number": 69,
+  "element": [
+    "Grass"
+  ],
+  "stage": "Basic",
+  "hp": 60,
+  "retreat_cost": 1,
+  "weakness": "Fire",
+  "flavor": "No matter what Bellsprout is doing, if it detects movement nearby, it will immediately react by reaching out with its thin vines.",
+  "is_ex": false,
+  "is_mega": false,
+  "attacks": [
+    {
+      "name": "Trip Over",
+      "cost": [
+        "Grass"
+      ],
+      "damage": 10,
+      "damage_suffix": "+",
+      "effect": "Flip a coin. If heads, this attack does 20 more damage."
+    }
+  ],
+  "versions": [
+    {
+      "set": "P-C",
+      "number": 15
+    }
+  ]
+}

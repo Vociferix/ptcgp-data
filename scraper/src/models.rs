@@ -252,7 +252,9 @@ pub struct RarityInfo {
     pub group: String,
     pub group_symbol_count: u8,
     pub craft_cost: Option<u32>,
-    pub dupe_dust: Option<u32>,
+    /// Shinedust for a duplicate pull. 0 when RaenonX gives none (e.g. AN, which
+    /// is untradable and presumably yields no dust).
+    pub dupe_dust: u32,
 }
 
 /// One entry in data/card_sources.json
