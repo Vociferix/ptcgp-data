@@ -621,24 +621,37 @@ pub fn parse_release_date(s: &str) -> Option<String> {
 
 // ── Misc helpers ─────────────────────────────────────────────────────────────
 
+/// The series a set belongs to: the capital letters its code starts with (`A1a` → `A`,
+/// `SP1` → `SP`). A promo set (`P-A`) belongs to the series it was released in.
+///
+/// This matches RaenonX's `series` field for every set; taking only the first letter would
+/// make the special-pack series `S` instead of `SP`.
 fn parse_series(code: &str) -> String {
-    if code.starts_with("P-") {
-        return code
-            .trim_start_matches("P-")
-            .chars()
-            .next()
-            .unwrap_or('A')
-            .to_string();
+    let (code, default) = match code.strip_prefix("P-") {
+        Some(rest) => (rest, "A"),
+        None => (code, ""),
+    };
+    let series: String = code.chars().take_while(char::is_ascii_uppercase).collect();
+    if series.is_empty() {
+        default.to_string()
+    } else {
+        series
     }
-    code.chars()
-        .next()
-        .map(|c| c.to_string())
-        .unwrap_or_default()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{clean_text, parse_element_hp};
+    use super::{clean_text, parse_element_hp, parse_series};
+
+    #[test]
+    fn series_is_the_leading_capitals_of_the_set_code() {
+        assert_eq!(parse_series("A1"), "A");
+        assert_eq!(parse_series("A1a"), "A");
+        assert_eq!(parse_series("B4b"), "B");
+        assert_eq!(parse_series("SP1"), "SP");
+        assert_eq!(parse_series("P-A"), "A");
+        assert_eq!(parse_series("P-C"), "C");
+    }
 
     #[test]
     fn splits_dual_elements() {
